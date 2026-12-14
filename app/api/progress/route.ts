@@ -6,7 +6,14 @@ export async function POST(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const { lessonId, xpEarned, completed } = await request.json();
+  const body = await request.json().catch(() => null);
+  const lessonId = typeof body?.lessonId === 'string' ? body.lessonId : '';
+  const completed = body?.completed === true;
+
+  // XP comes from the lesson in the DB, never from the client.
+  const { data: lesson } = await supabase.from('lessons').select('xp_reward').eq('id', lessonId).single();
+  if (!lesson) return NextResponse.json({ error: 'Lektion nicht gefunden' }, { status: 400 });
+  const xpEarned = completed ? Number(lesson.xp_reward) || 0 : 0;
 
   // Upsert progress
   await supabase.from('user_progress').upsert({

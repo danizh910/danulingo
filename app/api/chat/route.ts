@@ -1,4 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { createClient } from '@/lib/supabase/server';
+import { ALLOWED_SCENARIOS } from '@/lib/scenarios';
 
 const LEVEL_MAP: Record<string, string> = {
   es: 'Anfänger bis Grundkenntnisse',
@@ -63,8 +65,41 @@ async function callClaude(
   return response.content[0].type === 'text' ? response.content[0].text : '';
 }
 
+// Only these languages exist in the app; the server picks the display name itself.
+const LANGUAGES: Record<string, string> = { es: 'Español', it: 'Italiano', fr: 'Français' };
+const MAX_MESSAGES = 20;
+const MAX_MESSAGE_CHARS = 500;
+
+type ChatMessage = { role: 'user' | 'assistant'; content: string };
+
+function cleanMessages(input: unknown): ChatMessage[] | null {
+  if (!Array.isArray(input) || input.length > MAX_MESSAGES) return null;
+  const out: ChatMessage[] = [];
+  for (const m of input) {
+    if (!m || typeof m !== 'object') return null;
+    const { role, content } = m as Record<string, unknown>;
+    if ((role !== 'user' && role !== 'assistant') || typeof content !== 'string') return null;
+    if (content.length > MAX_MESSAGE_CHARS) return null;
+    out.push({ role, content });
+  }
+  return out;
+}
+
 export async function POST(request: NextRequest) {
-  const { messages, language, langCode, scenario } = await request.json();
+  // Trust boundary: the middleware only guards pages, so this route checks the session itself.
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+  const body = await request.json().catch(() => null);
+  const langCode = typeof body?.langCode === 'string' ? body.langCode : '';
+  const language = LANGUAGES[langCode];
+  const scenario = typeof body?.scenario === 'string' ? body.scenario : '';
+  const messages = cleanMessages(body?.messages);
+  if (!language || !ALLOWED_SCENARIOS.has(scenario) || !messages) {
+    return NextResponse.json({ error: 'Ungültige Anfrage' }, { status: 400 });
+  }
+
   const systemPrompt = buildSystemPrompt(language, scenario, langCode);
 
   const formattedMessages = [...messages];

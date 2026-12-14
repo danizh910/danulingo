@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { getScenario } from '@/lib/scenarios';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -22,21 +23,6 @@ interface Props {
   userId: string;
 }
 
-const SCENARIOS: Record<string, string> = {
-  'Restaurant': 'Du bist in einem Restaurant und möchtest essen bestellen',
-  'Hotel': 'Du checkst in ein Hotel ein und hast Fragen zur Unterkunft',
-  'Shopping': 'Du bist auf einem Markt und möchtest Souvenirs kaufen',
-  'Transport': 'Du brauchst Hilfe mit dem Transport und der Navigation',
-  'Notfall': 'Du hast einen kleinen Notfall und brauchst Hilfe',
-  'Smalltalk': 'Du triffst jemanden und möchtest ein Gespräch führen',
-};
-
-function getScenario(catName: string): string {
-  for (const [key, value] of Object.entries(SCENARIOS)) {
-    if (catName.toLowerCase().includes(key.toLowerCase())) return value;
-  }
-  return 'Du bist auf Reisen und führst ein Gespräch';
-}
 
 function speak(text: string, langCode: string) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
